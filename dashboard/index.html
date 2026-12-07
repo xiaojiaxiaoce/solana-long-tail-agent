@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solana Long Tail Agent — Dashboard</title>
+<style>
+  :root { color-scheme: dark; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:#0f1115; color:#e6e8eb; margin:0; padding:24px; }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color:#9aa3ad; margin: 0 0 20px; }
+  .card { background:#171a20; border:1px solid #262b33; border-radius:12px; padding:16px 18px; margin-bottom:16px; }
+  .card h2 { font-size:15px; margin:0 0 8px; color:#c8cfd6; }
+  .big { font-size:28px; font-weight:650; }
+  .muted { color:#9aa3ad; font-size:13px; }
+  .alert { border-left:3px solid #e0a63c; padding:6px 10px; margin:6px 0; background:#1d1a12; border-radius:0 8px 8px 0; }
+  .foot { color:#7c8590; font-size:12px; margin-top:24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Solana Long Tail Agent</h1>
+  <p class="sub">24/7 Solana market monitoring — AI Agents track, Long Tail hackathon</p>
+  <div class="card"><h2>Market snapshot</h2><div id="snapshot" class="muted">Loading…</div></div>
+  <div class="card"><h2>Alerts</h2><div id="alerts" class="muted">Loading…</div></div>
+  <div class="card"><h2>Top markets</h2><div id="markets" class="muted">Loading…</div></div>
+  <div class="foot">Data: CoinGecko API (market + onchain). Status: <span id="status">…</span></div>
+</div>
+<script>
+async function j(u){ const r = await fetch(u); return r.json(); }
+function usd(n){ return '$' + Number(n||0).toLocaleString(undefined,{maximumFractionDigits:0}); }
+(async () => {
+  try {
+    const s = await j('/api/status');
+    document.getElementById('status').textContent = s.status + ' · v' + s.version + ' · tracked tokens ' + s.tracked_tokens;
+  } catch(e){ document.getElementById('status').textContent = 'status unavailable'; }
+  try {
+    const d = await j('/api/latest');
+    if (d.note) {
+      document.getElementById('snapshot').textContent = d.note;
+      document.getElementById('alerts').textContent = '—';
+      document.getElementById('markets').textContent = '—';
+      return;
+    }
+    const sol = d.sol_price || {};
+    document.getElementById('snapshot').innerHTML =
+      '<div class="big">SOL ' + usd(sol.usd) + '</div><div class="muted">24h vol ' + usd(sol.usd_24h_vol) +
+      ' · 24h change ' + (Number(sol.usd_24h_change||0).toFixed(2)) + '% · updated ' + (d.generated_at||'') + '</div>';
+    const al = d.alerts || [];
+    document.getElementById('alerts').innerHTML = al.length
+      ? al.map(a => '<div class="alert"><b>[' + a.type + ']</b> ' + a.summary + '</div>').join('')
+      : 'No anomalies crossed the thresholds in the latest scan.';
+    const mk = d.top_markets || [];
+    document.getElementById('markets').innerHTML = mk.length
+      ? mk.map(m => '<div>' + (m.symbol||'').toUpperCase() + ' — ' + usd(m.current_price) + ' · 24h vol ' + usd(m.total_volume) + ' · ' + Number(m.price_change_percentage_24h||0).toFixed(2) + '%</div>').join('')
+      : '—';
+  } catch(e){
+    document.getElementById('snapshot').textContent = 'Could not load latest scan.';
+  }
+})();
+</script>
+</body>
+</html>
