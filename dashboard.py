@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Lightweight dashboard server (standard library only).
 
-Serves dashboard/index.html and two JSON endpoints:
+Serves dashboard/index.html and three JSON endpoints:
 - /api/status  — agent version, last scan time, alert count
 - /api/latest  — the last scan summary (written by `python cli.py scan`)
+- /api/alerts  — the alert history (written by every scan)
 
 Run: python cli.py serve   (http://127.0.0.1:8000)
 """
@@ -14,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from agent import __version__
-from agent.store import load_latest, load_state
+from agent.store import load_alerts, load_latest, load_state
 
 ROOT = Path(__file__).resolve().parent
 DASHBOARD_DIR = ROOT / "dashboard"
@@ -54,6 +55,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"note": "No scan yet — run `python cli.py scan` first."})
             else:
                 self._json(latest)
+        elif self.path == "/api/alerts":
+            alerts = load_alerts()
+            self._json({"alerts": alerts, "count": len(alerts)})
         else:
             self.send_response(404)
             self.end_headers()

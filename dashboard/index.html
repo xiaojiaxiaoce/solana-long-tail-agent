@@ -5,31 +5,55 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Solana Long Tail Agent — Dashboard</title>
 <style>
+  /* better-ui polish (see local-better-ui skill):
+     - concentric radii: card 20px - padding 16px = inner 4px
+     - shadows for elevation, borders only for dividers; transparent
+       border under the shadow so forced-colors mode still draws an edge
+     - hover styles only behind @media (hover: hover)
+     - scrollable history list: overscroll-behavior: contain
+     - icons: one stroke-icon set, currentColor, 2px stroke next to
+       600-weight headings; no content images on this page */
   :root { color-scheme: dark; }
-  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:#0f1115; color:#e6e8eb; margin:0; padding:24px; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:#0f1115; color:#e6e8eb; margin:0; padding:24px; -webkit-tap-highlight-color: transparent; }
   .wrap { max-width: 860px; margin: 0 auto; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   .sub { color:#9aa3ad; margin: 0 0 20px; }
-  .card { background:#171a20; border:1px solid #262b33; border-radius:12px; padding:16px 18px; margin-bottom:16px; }
-  .card h2 { font-size:15px; margin:0 0 8px; color:#c8cfd6; }
+  .card { background:#171a20; border:1px solid transparent; border-radius:20px; padding:16px; margin-bottom:16px; box-shadow: 0 1px 2px oklch(0 0 0 / 0.25), 0 8px 24px oklch(0 0 0 / 0.35); }
+  .card h2 { font-size:15px; font-weight:600; margin:0 0 8px; color:#c8cfd6; display:flex; align-items:center; gap:8px; }
+  .card h2 svg { width:16px; height:16px; flex:none; }
   .big { font-size:28px; font-weight:650; }
   .muted { color:#9aa3ad; font-size:13px; }
-  .alert { border-left:3px solid #e0a63c; padding:6px 10px; margin:6px 0; background:#1d1a12; border-radius:0 8px 8px 0; }
+  .narrative { font-size:14px; line-height:1.6; color:#d6dae0; }
+  .alert { border-left:3px solid #e0a63c; padding:8px 12px; margin:6px 0; background:#1d1a12; border-radius:0 4px 4px 0; }
+  .mrow { padding:6px 8px; border-radius:4px; }
+  .history { max-height:260px; overflow-y:auto; overscroll-behavior:contain; }
+  .hist-item { padding:6px 8px; border-bottom:1px solid #262b33; }
+  .hist-item:last-child { border-bottom:none; }
+  .hist-time { color:#7c8590; font-size:12px; }
   .foot { color:#7c8590; font-size:12px; margin-top:24px; }
+  @media (hover: hover) {
+    .alert:hover { background:#241f14; }
+    .mrow:hover { background:#1e222a; }
+    .hist-item:hover { background:#1a1e25; }
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>Solana Long Tail Agent</h1>
   <p class="sub">24/7 Solana market monitoring — AI Agents track, Long Tail hackathon</p>
-  <div class="card"><h2>Market snapshot</h2><div id="snapshot" class="muted">Loading…</div></div>
-  <div class="card"><h2>Alerts</h2><div id="alerts" class="muted">Loading…</div></div>
-  <div class="card"><h2>Top markets</h2><div id="markets" class="muted">Loading…</div></div>
+  <div class="card"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 12 7 12 10 5 14 19 17 12 21 12"/></svg>Market snapshot</h2><div id="snapshot" class="muted">Loading…</div></div>
+  <div class="card"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Analyst take (LLM)</h2><div id="narrative" class="muted">Loading…</div></div>
+  <div class="card"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>Alerts — latest scan</h2><div id="alerts" class="muted">Loading…</div></div>
+  <div class="card"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>Alert history</h2><div id="history" class="history muted">Loading…</div></div>
+  <div class="card"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>Top markets</h2><div id="markets" class="muted">Loading…</div></div>
   <div class="foot">Data: CoinGecko API (market + onchain). Status: <span id="status">…</span></div>
 </div>
 <script>
 async function j(u){ const r = await fetch(u); return r.json(); }
 function usd(n){ return '$' + Number(n||0).toLocaleString(undefined,{maximumFractionDigits:0}); }
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fmtTime(iso){ try { return new Date(iso).toLocaleString(); } catch(e){ return iso || ''; } }
 (async () => {
   try {
     const s = await j('/api/status');
@@ -39,24 +63,38 @@ function usd(n){ return '$' + Number(n||0).toLocaleString(undefined,{maximumFrac
     const d = await j('/api/latest');
     if (d.note) {
       document.getElementById('snapshot').textContent = d.note;
+      document.getElementById('narrative').textContent = '—';
       document.getElementById('alerts').textContent = '—';
       document.getElementById('markets').textContent = '—';
-      return;
+    } else {
+      const sol = d.sol_price || {};
+      document.getElementById('snapshot').innerHTML =
+        '<div class="big">SOL ' + usd(sol.usd) + '</div><div class="muted">24h vol ' + usd(sol.usd_24h_vol) +
+        ' · 24h change ' + (Number(sol.usd_24h_change||0).toFixed(2)) + '% · updated ' + esc(d.generated_at||'') + '</div>';
+      document.getElementById('narrative').innerHTML = d.narrative
+        ? '<div class="narrative">' + esc(d.narrative) + '</div>'
+        : 'No LLM narrative for this scan (model unavailable — deterministic briefing only).';
+      const al = d.alerts || [];
+      document.getElementById('alerts').innerHTML = al.length
+        ? al.map(a => '<div class="alert"><b>[' + esc(a.type) + ']</b> ' + esc(a.summary) + '</div>').join('')
+        : 'No anomalies crossed the thresholds in the latest scan.';
+      const mk = d.top_markets || [];
+      document.getElementById('markets').innerHTML = mk.length
+        ? mk.map(m => '<div class="mrow">' + esc((m.symbol||'').toUpperCase()) + ' — ' + usd(m.current_price) + ' · 24h vol ' + usd(m.total_volume) + ' · ' + Number(m.price_change_percentage_24h||0).toFixed(2) + '%</div>').join('')
+        : '—';
     }
-    const sol = d.sol_price || {};
-    document.getElementById('snapshot').innerHTML =
-      '<div class="big">SOL ' + usd(sol.usd) + '</div><div class="muted">24h vol ' + usd(sol.usd_24h_vol) +
-      ' · 24h change ' + (Number(sol.usd_24h_change||0).toFixed(2)) + '% · updated ' + (d.generated_at||'') + '</div>';
-    const al = d.alerts || [];
-    document.getElementById('alerts').innerHTML = al.length
-      ? al.map(a => '<div class="alert"><b>[' + a.type + ']</b> ' + a.summary + '</div>').join('')
-      : 'No anomalies crossed the thresholds in the latest scan.';
-    const mk = d.top_markets || [];
-    document.getElementById('markets').innerHTML = mk.length
-      ? mk.map(m => '<div>' + (m.symbol||'').toUpperCase() + ' — ' + usd(m.current_price) + ' · 24h vol ' + usd(m.total_volume) + ' · ' + Number(m.price_change_percentage_24h||0).toFixed(2) + '%</div>').join('')
-      : '—';
   } catch(e){
     document.getElementById('snapshot').textContent = 'Could not load latest scan.';
+    document.getElementById('narrative').textContent = '—';
+  }
+  try {
+    const h = await j('/api/alerts');
+    const items = (h.alerts || []).slice().reverse();
+    document.getElementById('history').innerHTML = items.length
+      ? items.map(a => '<div class="hist-item"><b>[' + esc(a.type) + ']</b> ' + esc(a.summary) + '<br><span class="hist-time">' + esc(fmtTime(a.recorded_at)) + '</span></div>').join('')
+      : 'No alert history yet — run a scan first.';
+  } catch(e){
+    document.getElementById('history').textContent = 'Could not load alert history.';
   }
 })();
 </script>

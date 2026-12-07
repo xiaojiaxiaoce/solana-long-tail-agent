@@ -24,9 +24,35 @@ NEW_POOL_MIN_LIQUIDITY_USD = 10_000.0
 NEW_POOL_MAX_AGE_HOURS = 24.0
 WHALE_VOLUME_LIQUIDITY_RATIO = 10.0
 
+# LLM narrative (runtime model line via the local Magpie gateway).
+# The gateway holds the provider credentials; this repo stores no keys.
+MAGPIE_GATEWAY_URL = os.environ.get(
+    "MAGPIE_GATEWAY_URL", "http://127.0.0.1:3425")
+LLM_MODEL = os.environ.get(
+    "LLM_MODEL", "workbuddy-ai/deepseek-v4.1-flash")
+
+
+def _env_float(name, default):
+    try:
+        return float(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return float(default)
+
+
+def _env_int(name, default):
+    try:
+        return int(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return int(default)
+
+
+LLM_TIMEOUT_SECONDS = _env_float("LLM_TIMEOUT_SECONDS", "30")
+LLM_MAX_TOKENS = _env_int("LLM_MAX_TOKENS", "300")
+
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 STATE_FILE = DATA_DIR / "state.json"
 LATEST_FILE = DATA_DIR / "latest.json"
+ALERTS_FILE = DATA_DIR / "alerts.json"
 
 
 def load_env_file(path: Path | None = None) -> None:

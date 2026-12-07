@@ -6,18 +6,21 @@ Usage:
     python cli.py scan        # one scan pass, print alerts
     python cli.py briefing    # print a research briefing
     python cli.py serve       # dashboard on http://127.0.0.1:8000
+    python cli.py watch       # scan every N minutes (default 30)
 """
 from __future__ import annotations
 
 import sys
+import time
 from datetime import datetime, timezone
 
 from agent import __version__
 from agent.alerts import digest
 from agent.briefing import generate_briefing
 from agent.coingecko import CoinGeckoClient, CoinGeckoError
+from agent.llm import write_narrative
 from agent.scanner import new_listings, volume_spikes, whale_proxy
-from agent.store import load_state, save_latest, save_state
+from agent.store import append_alerts, load_state, save_latest, save_state
 
 
 def _safe(fn, default, label):
@@ -52,10 +55,16 @@ def run_scan(client):
         "alerts": alerts,
         "pool_count_checked": len(pools) + len(new),
     }
+    # Persist alerts to the history (deduped, capped) for the dashboard.
+    append_alerts(alerts, scan["generated_at"])
+    # Runtime LLM narrative (best effort). None keeps the briefing
+    # fully deterministic; the scan never fails because of the model.
+    scan["narrative"] = write_narrative(scan)
     save_latest({
         "generated_at": scan["generated_at"],
         "sol_price": sol,
         "alerts": alerts,
+        "narrative": scan["narrative"],
         "top_markets": [
             {
                 "symbol": r.get("symbol"),
@@ -85,6 +94,9 @@ def cmd_scan():
           f"pools checked: {scan['pool_count_checked']}")
     print("Alerts:")
     print(digest(scan["alerts"]))
+    if scan.get("narrative"):
+        print("Analyst take (LLM):")
+        print(scan["narrative"])
     return 0
 
 
@@ -100,8 +112,39 @@ def cmd_serve():
     return serve_main()
 
 
+def cmd_watch():
+    """Scan on a loop (default every 30 minutes). One failed scan never
+    kills the loop; Ctrl-C stops it cleanly."""
+    interval = 30  # minutes
+    argv = sys.argv[2:]
+    if argv and argv[0] == "--interval-minutes" and len(argv) > 1:
+        try:
+            interval = int(argv[1])
+        except ValueError:
+            print(f"warning: bad interval {argv[1]!r}, using 30", file=sys.stderr)
+    if interval < 1:
+        interval = 1
+    client = CoinGeckoClient()
+    print(f"watch: scanning every {interval} minutes (Ctrl-C to stop)",
+          flush=True)
+    try:
+        while True:
+            try:
+                scan = run_scan(client)
+                print(f"[{scan['generated_at']}] scan done: "
+                      f"{len(scan['alerts'])} alerts", flush=True)
+            except Exception as e:  # noqa: BLE001 - keep watching
+                print(f"[{datetime.now(timezone.utc).isoformat()}] "
+                      f"scan failed: {e}", file=sys.stderr, flush=True)
+            time.sleep(interval * 60)
+    except KeyboardInterrupt:
+        print("watch: stopped.", flush=True)
+        return 0
+
+
 COMMANDS = {"smoke": cmd_smoke, "scan": cmd_scan,
-            "briefing": cmd_briefing, "serve": cmd_serve}
+            "briefing": cmd_briefing, "serve": cmd_serve,
+            "watch": cmd_watch}
 
 
 def main(argv=None):

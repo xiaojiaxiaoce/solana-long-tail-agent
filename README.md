@@ -24,6 +24,27 @@ ourselves (not the official recipe's):
 Every scan produces a research briefing (market snapshot, top movers,
 alerts, methodology) and updates the dashboard.
 
+### Analyst take (LLM)
+
+On top of the deterministic template, each scan asks the runtime model
+for a short narrative paragraph interpreting the numbers. The paragraph
+is generated fresh at scan time through the local model gateway
+(OpenAI-compatible, default model DeepSeek V4.1 Flash); when the model
+is unavailable the briefing omits the paragraph and stays fully
+deterministic — the briefing never fails because of the LLM. No model
+keys are stored in this repo: the gateway holds the provider
+credentials, and this agent only talks to `http://127.0.0.1:3425`.
+
+### Scheduled scans & alert history
+
+Every scan appends its alerts to `data/alerts.json` (deduped within
+one hour per pool/token, newest 100 kept), so alerts survive between
+runs. `python cli.py watch` runs scans on a loop for scheduled
+monitoring; the dashboard shows the latest alerts plus the full
+history at `/api/alerts`. The dashboard itself is a static page
+polished to the better-ui rules (concentric radii, shadow elevation,
+hover only on hover-capable pointers).
+
 ## Quickstart
 
 Requires **Python 3.11+**. No third-party dependencies — standard library
@@ -38,13 +59,14 @@ python cli.py smoke      # verify market + onchain endpoints
 python cli.py scan       # one scan pass, print alerts
 python cli.py briefing   # print a research briefing
 python cli.py serve      # dashboard at http://127.0.0.1:8000
+python cli.py watch      # scan every 30 min (loop; --interval-minutes N)
 ```
 
 ## Project layout
 
 ```
 solana-long-tail-agent/
-├── cli.py                 # CLI entry: smoke / scan / briefing / serve
+├── cli.py                 # CLI entry: smoke / scan / briefing / serve / watch
 ├── smoke_test.py          # market + onchain endpoint check
 ├── dashboard.py           # stdlib HTTP server (dashboard + JSON API)
 ├── dashboard/
@@ -55,10 +77,11 @@ solana-long-tail-agent/
 │   ├── coingecko.py       # CoinGecko Pro API client
 │   ├── scanner.py         # anomaly detectors (our own rules)
 │   ├── briefing.py        # briefing generator (deterministic template)
+│   ├── llm.py             # runtime LLM narrative (Magpie gateway)
 │   ├── alerts.py          # alert rendering helpers
 │   └── store.py           # JSON state (rolling baselines, latest scan)
 ├── .env.example           # placeholder only — never put a real key here
-└── data/                  # runtime state (git-ignored): state.json, latest.json
+└── data/                  # runtime state (git-ignored): state.json, latest.json, alerts.json
 ```
 
 ## How CoinGecko API is used
@@ -99,8 +122,8 @@ keeps `README`-from-zero reproduction to three commands.
 
 ## Roadmap (what is not done yet)
 
-- **Dec 8–11:** LLM-written briefing paragraph on top of the deterministic
-  template; push/scheduled alerting; dashboard polish.
+- **Dec 8–11 (done):** LLM-written briefing paragraph, scheduled
+  alerting with history, dashboard polish.
 - **Dec 12–13:** integration pass, ≤3-minute demo video, README screenshots.
 - **Dec 14:** freeze, reproduce from zero as a reviewer would.
 - **Dec 15:** submit (AI Agents track, one track only).

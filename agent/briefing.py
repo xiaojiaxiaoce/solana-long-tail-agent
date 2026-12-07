@@ -1,8 +1,9 @@
 """Research briefing generator — deterministic template, our own structure.
 
-Sections: snapshot, top movers, alerts, methodology.
-No LLM is needed for the skeleton; an LLM summary paragraph is a
-Dec 8-11 feature and will be clearly marked when added.
+Sections: snapshot, analyst take (LLM, when available), top movers,
+alerts, methodology. The LLM paragraph is written at runtime by the
+configured model; when the model is unavailable the briefing omits it
+and stays fully deterministic.
 """
 from __future__ import annotations
 
@@ -31,6 +32,11 @@ def generate_briefing(scan):
     else:
         lines.append("- SOL price: unavailable in this run")
     lines.append("")
+    narrative = scan.get("narrative")
+    if narrative:
+        lines.append("## Analyst take (LLM)")
+        lines.append(narrative)
+        lines.append("")
     lines.append("## Top Solana-ecosystem movers (by 24h volume)")
     for row in scan.get("markets", [])[:10]:
         lines.append(
@@ -53,6 +59,8 @@ def generate_briefing(scan):
         "median baseline and the 24h price move exceeds 5%. New-listing "
         "alerts fire for Solana pools < 24h old with > $10,000 liquidity. "
         "Whale alerts are a proxy: 24h volume >= 10x pool liquidity. "
-        "Data: CoinGecko API (market + onchain)."
+        "Data: CoinGecko API (market + onchain). The Analyst take paragraph "
+        "is written at runtime by the configured LLM; when the model is "
+        "unavailable the briefing omits it and stays deterministic."
     )
     return "\n".join(lines) + "\n"
