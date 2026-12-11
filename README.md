@@ -27,11 +27,11 @@ alerts, methodology) and updates the dashboard.
 
 ## Screenshots
 
-![Tailwatch dashboard](docs/dashboard.png)
+![Tailwatch dashboard](docs/dashboard.svg)
 
-![Alert history](docs/alert-history.png)
+![Alert history](docs/alert-history.svg)
 
-![CLI scan and briefing](docs/cli.png)
+![CLI scan and briefing](docs/cli.svg)
 
 Market and on-chain data shown in these screenshots: **CoinGecko API**.
 
