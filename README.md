@@ -1,9 +1,10 @@
-# Solana Long Tail Agent
+# Tailwatch
 
-A **24/7 Solana market agent** powered by the CoinGecko API. It watches Solana
-on-chain activity and market data around the clock — new pool listings, volume
+**Tailwatch** is a **24/7 Solana market agent** powered by the CoinGecko API.
+It watches the Solana long tail around the clock — new pool listings, volume
 spikes, and large-actor footprints — and turns them into structured research
-briefings with a lightweight dashboard.
+briefings with a lightweight dashboard. Most tools watch the top hundred
+coins; Tailwatch watches everything below them.
 
 Built for the **Long Tail hackathon** (CoinGecko API × Superteam), **AI Agents
 track**. Submission deadline: **15 Dec 2026, 23:59 UTC**.
@@ -23,6 +24,16 @@ ourselves (not the official recipe's):
 
 Every scan produces a research briefing (market snapshot, top movers,
 alerts, methodology) and updates the dashboard.
+
+## Screenshots
+
+![Tailwatch dashboard](docs/dashboard.png)
+
+![Alert history](docs/alert-history.png)
+
+![CLI scan and briefing](docs/cli.png)
+
+Market and on-chain data shown in these screenshots: **CoinGecko API**.
 
 ### Analyst take (LLM)
 
@@ -81,6 +92,7 @@ solana-long-tail-agent/
 │   ├── alerts.py          # alert rendering helpers
 │   └── store.py           # JSON state (rolling baselines, latest scan)
 ├── .env.example           # placeholder only — never put a real key here
+├── docs/                  # README screenshots
 └── data/                  # runtime state (git-ignored): state.json, latest.json, alerts.json
 ```
 
@@ -120,14 +132,25 @@ third-party packages: the agent is a data pipeline (fetch → detect →
 brief), and the stdlib covers HTTP, JSON, and the dashboard server. That
 keeps `README`-from-zero reproduction to three commands.
 
-## Roadmap (what is not done yet)
+## What was built since Dec 1
 
-- **Dec 8–11 (done):** LLM-written briefing paragraph, scheduled
-  alerting with history, dashboard polish.
-- **Dec 12–13:** integration pass, ≤3-minute demo video, README screenshots.
+Tailwatch was started for this hackathon; everything below was built
+during the hackathon window:
+
+- **Dec 6–7:** project skeleton — CoinGecko Analyst client, the three
+  detectors (volume spike, new listing, whale proxy), deterministic
+  briefing generator, dashboard, and the
+  `smoke / scan / briefing / serve / watch` CLI.
+- **Dec 8–11:** LLM analyst paragraph with deterministic fallback,
+  scheduled 30-minute watch loop, deduped alert history
+  (`data/alerts.json` + `/api/alerts`), dashboard polish.
+- **Dec 12–13:** integration pass, demo video, README screenshots.
 - **Dec 14:** freeze, reproduce from zero as a reviewer would.
 - **Dec 15:** submit (AI Agents track, one track only).
 
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+Market and on-chain data: [CoinGecko API](https://www.coingecko.com).
+Not financial advice.
